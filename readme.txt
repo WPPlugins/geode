@@ -4,7 +4,7 @@ Tags: seo, ai seo, llms.txt, schema, generative engine optimization
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -58,12 +58,14 @@ To see the result on any page, use the free [schema markup checker for Chrome](h
 * **IndexNow** (optional), **maintenance mode** with the correct 503 status, **verification codes** for Google, Bing, Baidu, Yandex, Ahrefs and Pinterest.
 * **Tools:** first steps checklist, export and import of all settings, file editor for .htaccess and robots.txt with automatic rollback.
 
-**Plausible Analytics (optional)**
+**Analytics and tracking (optional)**
 
-* **Paste the snippet, GEODE does the rest.** Paste the snippet Plausible shows you, or only the script address or your domain. GEODE reads script address, domain and endpoint from it and adds the script to your pages, loaded with `defer`. The current Plausible script (`pa-….js` with `plausible.init()`) and the older `script.js` with `data-domain` both work, also self-hosted and behind a proxy.
-* **Outbound links, file downloads and 404 pages** with one switch each. 404 pages send the event "404" with the path as property, so you see which missing pages your visitors hit.
+* **Plausible, Matomo, Google Analytics 4, Google Tag Manager and Google Ads** under GEODE > Connections, each off by default. Paste the snippet the service shows you, or only the ID: GEODE keeps the IDs and addresses, never the snippet itself.
+* **Consent built in.** Google Analytics 4, Google Tag Manager, Google Ads and Matomo with cookies load only after the visitor agreed. GEODE asks the [WP Consent API](https://wordpress.org/plugins/wp-consent-api/) in the visitor's browser, so it works with every consent plugin that supports it, such as Complianz, CookieYes, Cookiebot or iubenda. Without it these services stay off, and GEODE says what is missing.
+* **Google Consent Mode v2:** "denied" by default for visitors from the EEA, the UK and Switzerland, then the visitor's choice from the consent plugin. Google Analytics 4 and Google Ads share one gtag.js.
+* **Plausible and Matomo without cookies** need no consent. Plausible: paste the snippet, the script address or your domain; outbound links, file downloads and 404 pages with one switch each (404 pages send the event "404" with the path as property); the current script (`pa-….js` with `plausible.init()`) and the older `script.js` both work, also self-hosted and behind a proxy. Matomo: Matomo Cloud or your own server.
 * **Your own visits stay out:** logged-in users who can edit posts are not counted (on by default). Nothing is added in the admin area, in feeds or in previews.
-* **Off by default.** If the official Plausible Analytics plugin is active, GEODE adds nothing and says so, so no visit is counted twice.
+* **Nothing counted twice.** If Site Kit by Google, GTM4WP, the Matomo plugins or the official Plausible Analytics plugin already add a service, GEODE leaves it out and says so.
 
 **Switching from Yoast SEO**
 
@@ -83,7 +85,7 @@ GEODE brings its own MCP server (Model Context Protocol, transport Streamable HT
 
 **No bloat**
 
-No keyword density, no upsell banners in your dashboard, no tracking by GEODE. Visitor statistics only run if you switch on Plausible Analytics yourself. GEODE never writes files on its own; the file editor changes .htaccess or robots.txt only when you save.
+No keyword density, no upsell banners in your dashboard, no tracking by GEODE. Visitor statistics and Google tags only run if you switch them on yourself. GEODE never writes files on its own; the file editor changes .htaccess or robots.txt only when you save.
 
 **About taismo**
 
@@ -147,6 +149,14 @@ No. Sitemaps, robots.txt, llms.txt and the schema feed are generated on request 
 
 Yes. Under GEODE > Connections switch on Plausible Analytics and paste the snippet from your Plausible site settings (Site installation), or only the script address or your domain. GEODE adds the script for visitors, with switches for outbound links, file downloads and 404 pages, and leaves out logged-in users who can edit posts. It works with the current Plausible script and with the older `script.js`, on plausible.io, self-hosted and behind a proxy. For the 404 event create the goal "404" (custom event) in Plausible. Options GEODE has no field for can be passed with the filter `geode/plausible/init_options`; the filter `geode/plausible/enabled` decides per request whether the script is added. If you use the official Plausible Analytics plugin, GEODE adds nothing.
 
+= Can GEODE add Google Analytics 4, Google Tag Manager, Google Ads or Matomo? =
+
+Yes. Under GEODE > Connections > Analytics & tracking switch the service on and paste the measurement ID (`G-…`), the container ID (`GTM-…`), the conversion ID (`AW-…`) or the whole snippet. For Matomo paste the tracking code, or enter the Matomo URL and the site ID; Matomo Cloud and your own server both work, with or without cookies. Google Analytics 4 and Google Ads share one gtag.js. If Site Kit by Google, GTM4WP or a Matomo plugin already adds a service, GEODE leaves it out. Developers can switch each service per request with a filter, for example `geode/ga4/enabled`.
+
+= How does GEODE handle cookie consent? =
+
+Services that set cookies or serve advertising (Google Analytics 4, Google Tag Manager, Google Ads, Matomo with cookies) load only after the visitor agreed. GEODE asks the WP Consent API in the visitor's browser, so cached pages stay correct: Google Analytics 4 waits for the category "statistics", Google Ads for "marketing", Tag Manager for the category you choose (default "marketing"), Matomo with cookies for "statistics". If the visitor agrees later, the service loads right then. Install the WP Consent API plugin and a consent plugin that supports it. Without them, "Load only after consent" (on by default) keeps these services off and the Connections page says so; switch it off only if you obtain consent another way. GEODE also sends Google Consent Mode v2 signals: "denied" by default in the EEA, the UK and Switzerland, updated from the consent plugin. Switch them off if your consent plugin sends them itself. Plausible and Matomo without cookies need no consent. Developers can change the decision per service with the filter `geode/analytics/consent`.
+
 = Why is there a GEODE comment in my page source? =
 
 Like other SEO plugins, GEODE marks its block in the page source with an HTML comment and a generator tag, and adds a comment line to robots.txt, llms.txt and the sitemaps. Visitors do not see it. The stylesheet that makes your XML sitemap readable in a browser names GEODE with a link to its page on taismo.de, as other SEO plugins do in their sitemap stylesheets. Developers can remove it with `add_filter( 'geode/credit', '__return_false' );`.
@@ -180,11 +190,32 @@ GEODE only uses external services that you switch on yourself.
 
 **Plausible Analytics** (GEODE > Connections, off by default). Only after you switch it on and enter a script address, GEODE adds the Plausible script to the pages of your site. Your visitors' browsers then load the script from the address you entered (plausible.io, your own Plausible server or your proxy) and send each page view and the events you switched on (outbound link clicks, file downloads, 404 pages with their path) to Plausible: page address, referrer, event name and properties. Like every web request this includes the IP address and the browser's user agent; according to Plausible these are used to count unique visitors with an identifier that changes daily and are not stored, and no cookies are set. GEODE itself sends nothing from your server. Nothing is added in the admin area, in feeds and previews, for logged-in users who can edit posts (unless you switch that off) and while the official Plausible Analytics plugin is active. Plausible is a service of Plausible Insights OÜ: terms of service https://plausible.io/terms, privacy policy https://plausible.io/privacy, data policy https://plausible.io/data-policy
 
+For the following four services the same applies: GEODE itself sends nothing from your server. The visitor's browser loads the service only after you switched it on and entered its ID, and, while "Load only after consent" is on (default), only after the visitor agreed through a consent plugin that supports the WP Consent API (except Matomo without cookies). Nothing is added in the admin area, in feeds and previews, for logged-in users who can edit posts (unless you switch that off) and while another plugin adds the same service. With Google Consent Mode v2 (on by default) the Google tags also receive the visitor's consent state.
+
+**Matomo** (GEODE > Connections, off by default). The visitor's browser loads `matomo.js` from the address you entered (your own Matomo server, your proxy or, for Matomo Cloud, cdn.matomo.cloud) and sends each page view, clicks on outbound links and downloads to your Matomo tracker: page address and title, referrer, information about the browser and device such as screen resolution and language, and, like every web request, the IP address (shortened if you set this up in Matomo). With cookies, Matomo also stores a visitor ID in a cookie. A self-hosted Matomo sends data only to your own server. Matomo Cloud is a service of InnoCraft Ltd: terms of service https://matomo.org/matomo-cloud-terms-of-service/, privacy policy https://matomo.org/privacy-policy/
+
+**Google Analytics 4** (GEODE > Connections, off by default, consent category "statistics"). The visitor's browser loads the Google tag from https://www.googletagmanager.com/gtag/js and sends page views and events to Google: page address and title, referrer, information about the browser and device, IDs stored in cookies (such as `_ga`) and, like every web request, the IP address. Google Analytics is a service of Google LLC (for the EEA and Switzerland: Google Ireland Limited): terms of service https://marketingplatform.google.com/about/analytics/terms/us/, privacy policy https://policies.google.com/privacy, how Google uses information from sites that use its services https://policies.google.com/technologies/partner-sites
+
+**Google Tag Manager** (GEODE > Connections, off by default, consent category of your choice, default "marketing"). The visitor's browser loads your container from https://www.googletagmanager.com/gtm.js. The container then runs the tags you configured in Tag Manager, which may send data to Google and to other providers you chose there. Only if the container loads without consent, GEODE also adds the noscript iframe (https://www.googletagmanager.com/ns.html) for visitors without JavaScript. Google Tag Manager is a service of Google LLC: use policy https://marketingplatform.google.com/about/analytics/tag-manager/use-policy/, terms of service https://policies.google.com/terms, privacy policy https://policies.google.com/privacy
+
+**Google Ads** (GEODE > Connections, off by default, consent category "marketing"). The visitor's browser loads the Google tag from https://www.googletagmanager.com/gtag/js (shared with Google Analytics 4) and sends page views and conversions to Google for conversion tracking and remarketing: page address, referrer, information about the browser and device, ad click IDs, IDs stored in cookies (such as `_gcl_au`) and, like every web request, the IP address. Google Ads is a service of Google LLC (for the EEA and Switzerland: Google Ireland Limited): terms and conditions https://support.google.com/adspolicy/answer/54818, privacy policy https://policies.google.com/privacy, how Google uses information from sites that use its services https://policies.google.com/technologies/partner-sites
+
 After you save .htaccess in the file editor, GEODE requests your own home page once to check that it still answers. No other site is contacted.
 
 The MCP server only answers requests of AI agents you connect yourself; it does not contact any external service.
 
 == Changelog ==
+
+= 1.3.0 =
+
+* GEODE > Connections has a new section "Analytics & tracking": Plausible Analytics (unchanged) and new Matomo, Google Analytics 4, Google Tag Manager and Google Ads, each off by default. Paste the snippet or only the ID: GEODE reads the measurement ID (`G-…`), the container ID (`GTM-…`), the conversion ID (`AW-…`, also from an event snippet) or the Matomo URL, site ID, script address and `disableCookies`, and does not store the snippet. Matomo works on Matomo Cloud and on your own server, with or without cookies (default: without).
+* Consent through the WP Consent API: services that need consent (Google Analytics 4: "statistics", Google Ads: "marketing", Tag Manager: category of your choice, default "marketing", Matomo with cookies: "statistics") load in the visitor's browser only after consent, also later when the visitor agrees. A service the visitor refused on its own stays off. Without the WP Consent API these services stay off while "Load only after consent" is on (default), and the page says what is missing.
+* Google Consent Mode v2 (on by default): "denied" for ad_storage, ad_user_data, ad_personalization and analytics_storage for visitors from the EEA, the UK and Switzerland, updated from the consent plugin.
+* Google Analytics 4 and Google Ads share one gtag.js. The noscript iframe of Tag Manager comes right after the opening body tag (in the footer for themes without `wp_body_open`), and only where the container loads without consent.
+* Nothing is added for logged-in users who can edit posts (on by default), in the admin area, feeds, previews and embeds, or while Site Kit by Google (per module), GTM4WP, Matomo Analytics or Connect Matomo add the same service.
+* Filters `geode/matomo/enabled`, `geode/ga4/enabled`, `geode/gtm/enabled`, `geode/google_ads/enabled`, `geode/ga4/config`, `geode/google_ads/config`, `geode/matomo/commands`, `geode/gtm/noscript`, `geode/analytics/consent` (shared consent decision), `geode/analytics/consent_mode` and `geode/analytics/other_plugin`.
+* New abilities `geode/get-connections` and `geode/update-connections` for AI agents: read and change verification codes, Plausible and all analytics settings, also from pasted snippets, with preview (dry run), change log and undo.
+* The new settings are part of the settings export and import, logged and can be undone.
 
 = 1.2.0 =
 

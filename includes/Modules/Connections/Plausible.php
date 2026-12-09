@@ -216,8 +216,11 @@ final class Plausible {
 		return (bool) Settings::get( Connections::ID, 'plausible_exclude_editors', true ) && is_user_logged_in() && current_user_can( 'edit_posts' );
 	}
 
-	/** Requests that may get the script: the public frontend, no feeds, previews, embeds, robots.txt, AJAX or REST. */
-	private static function frontend_request(): bool {
+	/**
+	 * Requests that may get the script: the public frontend, no feeds, previews, embeds, robots.txt, AJAX or REST.
+	 * Shared with the other analytics services (Tracking, 1.3.0).
+	 */
+	public static function frontend_request(): bool {
 		return ! is_admin() && ! is_feed() && ! is_preview() && ! is_customize_preview() && ! is_embed() && ! is_robots()
 			&& ! wp_doing_ajax() && ! ( defined( 'REST_REQUEST' ) && REST_REQUEST );
 	}
@@ -540,7 +543,7 @@ final class Plausible {
 	}
 
 	/** A path on this site (proxy) becomes an address on the host of the home URL, so WordPress does not prefix it. */
-	private static function absolute( string $url ): string {
+	public static function absolute( string $url ): string {
 		if ( '/' !== substr( $url, 0, 1 ) ) {
 			return $url;
 		}
@@ -589,11 +592,36 @@ final class Plausible {
 		$values['plausible_domain']     = self::clean_domain( $domain );
 		$values['plausible_api']        = self::clean_url( $api );
 
+		$prepared = self::prepare( $values, $snippet );
+		if ( '' !== $prepared['error'] ) {
+			Admin::flash_error( $prepared['error'] );
+		}
+		foreach ( $prepared['values'] as $key => $value ) {
+			Store::set_setting( Connections::ID, $key, $value, 'ui' );
+			unset( $_POST['geode_settings'][ $key ] );
+		}
+		if ( $prepared['ignored'] ) {
+			// Names from OTHER_OPTIONS (and fileDownloads.fileExtensions), case kept for the notice.
+			set_transient( 'geode_plausible_ignored_' . get_current_user_id(), array_map( 'sanitize_text_field', $prepared['ignored'] ), 10 * MINUTE_IN_SECONDS );
+		}
+	}
+
+	/**
+	 * Values of the section after a pasted snippet (if any) and normalize(). Shared by the form (save()) and the ability
+	 * geode/update-connections (1.3.0), so both treat a snippet the same way. A snippet that cannot be read changes nothing.
+	 *
+	 * @param array  $values  All keys of the section, already clean (switches bool, addresses clean_url(), domain
+	 *                        clean_domain(), version init|legacy).
+	 * @param string $snippet Text after wp_kses() with SNIPPET_TAGS, or ''.
+	 * @return array{values:array,ignored:string[],error:string}
+	 */
+	public static function prepare( array $values, string $snippet ): array {
 		$ignored = array();
+		$error   = '';
 		if ( '' !== trim( $snippet ) ) {
 			$parsed = self::parse( $snippet );
 			if ( is_wp_error( $parsed ) ) {
-				Admin::flash_error( $parsed->get_error_message() );
+				$error = $parsed->get_error_message();
 			} else {
 				$values['plausible_script']     = $parsed['script'];
 				$values['plausible_generation'] = $parsed['generation'];
@@ -604,15 +632,11 @@ final class Plausible {
 				$ignored                        = $parsed['ignored'];
 			}
 		}
-		$values = self::normalize( $values );
-		foreach ( $values as $key => $value ) {
-			Store::set_setting( Connections::ID, $key, $value, 'ui' );
-			unset( $_POST['geode_settings'][ $key ] );
-		}
-		if ( $ignored ) {
-			// Names from OTHER_OPTIONS (and fileDownloads.fileExtensions), case kept for the notice.
-			set_transient( 'geode_plausible_ignored_' . get_current_user_id(), array_map( 'sanitize_text_field', $ignored ), 10 * MINUTE_IN_SECONDS );
-		}
+		return array(
+			'values'  => self::normalize( $values ),
+			'ignored' => $ignored,
+			'error'   => $error,
+		);
 	}
 
 	/**
@@ -648,7 +672,8 @@ final class Plausible {
 	 * @param array<string,array> $fields Fields of the connections module by key.
 	 */
 	public static function render_section( array $fields ): void {
-		echo '<h2 id="geode-plausible">' . esc_html__( 'Plausible Analytics', 'geode' ) . '</h2>';
+		// Since 1.3.0 one service of the section "Analytics & tracking" (heading level 3).
+		echo '<h3 id="geode-plausible">' . esc_html__( 'Plausible Analytics', 'geode' ) . '</h3>';
 		echo '<p>' . esc_html__( 'Visitor statistics without cookies by Plausible Analytics, on plausible.io or on your own server. Off by default: GEODE adds the script only after you switch it on here.', 'geode' ) . '</p>';
 		if ( self::official_plugin_active() ) {
 			echo '<div class="notice notice-warning inline geode-plausible-official"><p>' . esc_html__( 'The plugin "Plausible Analytics" is active and adds its own script. GEODE does not add the Plausible script, so no visit is counted twice. Use either that plugin or this section.', 'geode' ) . '</p></div>';

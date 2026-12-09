@@ -1,9 +1,11 @@
 <?php
 /**
- * Connections module: site verification tags for search engines and tools, and Plausible Analytics (1.2.0,
- * class Plausible: snippet reader, frontend script, section of the page). Later also consent integration.
- * The page has two sections in one form (verification codes, Plausible Analytics); the generic save handler of
- * Admin stores what the handlers of this module leave in the request.
+ * Connections module: site verification tags for search engines and tools, and "Analytics & tracking": Plausible
+ * Analytics (1.2.0, class Plausible) and since 1.3.0 Matomo, Google Analytics 4, Google Tag Manager and Google Ads with
+ * consent through the WP Consent API and Google Consent Mode v2 (class Tracking, snippet reader Snippets).
+ * The page has two sections in one form (verification codes, analytics & tracking); the generic save handler of Admin
+ * stores what the handlers of this module leave in the request. Abilities geode/get-connections and
+ * geode/update-connections (class Api).
  *
  * @package Geode
  */
@@ -60,18 +62,23 @@ final class Connections extends Module {
 	}
 
 	public function description(): string {
-		return __( 'Verification tags for Google, Bing, Baidu, Yandex, Ahrefs and Pinterest (paste the code or the whole meta tag) and Plausible Analytics.', 'geode' );
+		return __( 'Verification tags for Google, Bing, Baidu, Yandex, Ahrefs and Pinterest (paste the code or the whole meta tag) and analytics: Plausible, Matomo, Google Analytics 4, Google Tag Manager and Google Ads, with consent.', 'geode' );
 	}
 
 	public function register(): void {
 		add_action( 'geode/import/yoast/settings', array( __CLASS__, 'import_from_yoast' ), 10, 3 );
+		// GEODE asks the WP Consent API before it adds services that need consent (Tracking): declare it, so the Site
+		// Health test of the WP Consent API does not list GEODE as a plugin without consent support.
+		add_filter( 'wp_consent_api_registered_' . plugin_basename( GEODE_FILE ), '__return_true' );
 		if ( is_admin() ) {
 			add_action( 'admin_post_geode_save', array( __CLASS__, 'save_verification' ), 1 );
 			add_action( 'admin_post_geode_save', array( Plausible::class, 'save' ), 2 );
+			add_action( 'admin_post_geode_save', array( Tracking::class, 'save' ), 3 );
 			return;
 		}
 		add_action( 'geode/head', array( __CLASS__, 'head' ), 5 );
 		Plausible::register_frontend();
+		Tracking::register_frontend();
 	}
 
 	/* ------------------------------------------------------------------
@@ -145,11 +152,24 @@ final class Connections extends Module {
 				'placeholder' => __( 'Verification code or meta tag', 'geode' ),
 			),
 		);
-		return array_merge( $fields, Plausible::settings_fields() );
+		return array_merge( $fields, Plausible::settings_fields(), Tracking::settings_fields() );
+	}
+
+	/** Keys of all settings of the module (verification codes, Plausible, analytics & tracking). */
+	public static function field_keys(): array {
+		$keys = array_keys( self::SERVICES );
+		foreach ( array_merge( Plausible::settings_fields(), Tracking::settings_fields() ) as $field ) {
+			$keys[] = $field['key'];
+		}
+		return $keys;
+	}
+
+	public function abilities(): array {
+		return Api::definitions( $this->settings_fields() );
 	}
 
 	/* ------------------------------------------------------------------
-	 * Admin page: verification codes and Plausible Analytics in one form
+	 * Admin page: verification codes and analytics & tracking in one form
 	 * ------------------------------------------------------------------ */
 
 	public function render_admin_page(): bool {
@@ -168,7 +188,11 @@ final class Connections extends Module {
 		echo '<table class="form-table" role="presentation"><tbody>';
 		Admin::render_field_rows( self::ID, array_intersect_key( $fields, self::SERVICES ) );
 		echo '</tbody></table>';
+		echo '<h2 id="geode-analytics">' . esc_html__( 'Analytics & tracking', 'geode' ) . '</h2>';
+		echo '<p>' . esc_html__( 'Visitor statistics and Google tags, each off by default. GEODE adds a service only after you switch it on here; services that set cookies or serve advertising load only after the visitor agreed.', 'geode' ) . '</p>';
+		Tracking::render_notice();
 		Plausible::render_section( $fields );
+		Tracking::render_section( $fields );
 		submit_button();
 		echo '</form>';
 		return true;
